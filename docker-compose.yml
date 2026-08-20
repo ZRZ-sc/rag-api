@@ -1,0 +1,89 @@
+# RAG API 全栈编排：Milvus 向量库 + 文档问答服务（一键启动）
+#
+# 用法：
+#   构建并启动：docker compose up -d --build
+#   仅看状态：  docker compose ps
+#   查看日志：  docker compose logs -f app
+#   停止：      docker compose down        （加 -v 可清空 Milvus 数据卷）
+#
+# 数据流：app 容器 -> Milvus(19530) -> etcd + minio（元数据/对象存储）
+# 模型与上传目录用 volume 挂载，不进镜像。
+
+services:
+  etcd:
+    image: quay.io/coreos/etcd:v3.5.14
+    environment:
+      - ETCD_AUTO_COMPACTION_MODE=revision
+      - ETCD_AUTO_COMPACTION_RETENTION=1000
+      - ETCD_QUOTA_BACKEND_BYTES=4294967296
+      - ETCD_SNAPSHOT_COUNT=50000
+    volumes:
+      - ${DOCKER_VOLUME_DIRECTORY:-.}/volumes/etcd:/etcd
+    command: etcd -advertise-client-urls=http://etcd:2379 -listen-client-urls http://0.0.0.0:2379 --data-dir /etcd
+    healthcheck:
+      test: ["CMD", "etcdctl", "endpoint", "health"]
+      interval: 30s
+      timeout: 20s
+      retries: 3
+
+  minio:
+    image: minio/minio:RELEASE.2023-03-20T20-16-18Z
+    environment:
+      MINIO_ACCESS_KEY: minioadmin
+      MINIO_SECRET_KEY: minioadmin
+    volumes:
+      - ${DOCKER_VOLUME_DIRECTORY:-.}/volumes/minio:/minio_data
+    command: minio server /minio_data --console-address ":9001"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 30s
+      timeout: 20s
+      retries: 3
+
+  milvus:
+    image: milvusdb/milvus:v2.4.13
+    command: ["milvus", "run", "standalone"]
+    environment:
+      ETCD_ENDPOINTS: etcd:2379
+      MINIO_ADDRESS: minio:9000
+    volumes:
+      - ${DOCKER_VOLUME_DIRECTORY:-.}/volumes/milvus:/var/lib/milvus
+    ports:
+      - "19530:19530"
+      - "9091:9091"
+    depends_on:
+      etcd:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9091/healthz"]
+      interval: 30s
+      start_period: 120s
+      timeout: 20s
+      retries: 3
+
+  app:
+    build: .
+    image: rag-api:latest
+    # 容器内 localhost 是容器自身，必须指向 compose 网络内的 milvus 服务名
+    environment:
+      MILVUS_URI: http://milvus:19530
+      HF_ENDPOINT: https://hf-mirror.com
+      OPENBLAS_NUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
+    env_file:
+      # 仅用于注入 DEEPSEEK_API_KEY；上面的 environment 已覆盖 MILVUS_URI，
+      # compose 中 environment 优先级高于 env_file，故 .env 里的 localhost 不会被采用。
+      - .env
+    ports:
+      - "8000:8000"
+    volumes:
+      # 本地模型（体积大，不进镜像，运行时挂载；:ro 防止容器内误改）
+      - ./models:/app/models:ro
+      # 上传文件与 BM25 词表持久化（容器重建不丢）
+      - ./uploads:/app/uploads
+    depends_on:
+      milvus:
+        condition: service_healthy
+    restart: unless-stopped

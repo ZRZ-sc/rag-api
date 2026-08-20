@@ -1,0 +1,31 @@
+# 虚拟环境
+.venv/
+venv/
+env/
+
+# 环境变量（包含密钥）
+.env
+
+# 本地数据（索引和上传的文件）
+faiss_index_local/
+uploads/
+
+# Milvus（Lite 本地库文件 / Docker 数据卷）
+*.db
+volumes/
+.chunks_store.pkl
+
+# 重排模型（体积大，不入库；用 download_reranker.py 拉取）
+models/
+
+# Python 缓存
+__pycache__/
+*.pyc
+*.pyo
+
+# 编辑器配置
+.vscode/
+.idea/
+
+# 日志文件
+*.log

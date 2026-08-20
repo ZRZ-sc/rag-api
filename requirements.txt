@@ -1,0 +1,20 @@
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+python-multipart==0.0.20
+python-dotenv==1.0.1
+langchain==0.3.13
+langchain-deepseek==0.1.0
+langchain-community==0.3.13
+langchain-text-splitters==0.3.4
+faiss-cpu==1.9.0
+sentence-transformers==3.3.1
+pypdf==5.1.0
+
+# ----- 升级新增：Milvus 向量库 + 混合检索 + 重排 -----
+langchain-milvus==0.1.7     # LangChain 的 Milvus 集成（Milvus.from_documents 等）
+# pymilvus 必须锁在 2.5.x：2.6 重构了连接注册表，导致 langchain-milvus 0.1.7 的
+# utility.has_collection 找不到 MilvusClient 建立的连接（ConnectionNotExistException）。
+pymilvus>=2.5,<2.6
+milvus-lite>=3.0            # 嵌入式 Milvus 服务（本地单文件，Windows/Linux/Mac 零运维，无需 Docker）
+rank_bm25>=0.2.2            # BM25 稀疏检索（混合检索的 lexical 分支）
+pdfplumber>=0.10.0

@@ -1,0 +1,49 @@
+# 构建上下文排除项：避免把大文件/敏感文件送进 docker daemon，加速构建、防止泄密
+.venv/
+venv/
+env/
+__pycache__/
+*.pyc
+*.pyo
+
+# 模型与数据：运行时通过 volume 挂载，不进镜像
+models/
+uploads/
+volumes/
+faiss_index_local/
+
+# 本地索引与日志
+*.db
+*.log
+.chunks_store.pkl
+
+# 密钥：绝不进入镜像（容器内通过 compose env_file 注入）
+.env
+
+# 编排与文档
+docker-compose.yml
+*.md
+
+# 临时/调试脚本
+check_schema.py
+validate_tmp.py
+smoke_milvus_tmp.py
+test_hybrid.py
+
+# Git 相关
+.git/
+.gitignore
+
+# IDE 配置
+.vscode/
+.idea/
+
+# Docker 相关
+.dockerignore
+Dockerfile
+docker-compose.yml
+
+# 临时文件
+*.tmp
+*.swp
+*~
